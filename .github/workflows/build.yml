@@ -58,7 +58,7 @@ jobs:
         run: |
           import re
           raw = open("build.log", encoding="utf-8", errors="replace").read()
-          lines = re.sub(r"\[[0-9;]*[A-Za-z]", "", raw).splitlines()
+          lines = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw).splitlines()
           out = []
           for i, l in enumerate(lines):
               if re.match(r"\s*error", l) or "error:" in l.lower():
