@@ -1,0 +1,14 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+core/.venv/
+**/__pycache__/
+*.pyc
+data/
+models/
+*.part
+.claude/settings.local.json
+public/avatar/*.vrm
+public/avatar/*.glb
+.claude/

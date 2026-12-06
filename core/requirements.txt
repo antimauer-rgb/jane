@@ -1,0 +1,15 @@
+sherpa-onnx==1.13.8
+sentencepiece
+sounddevice
+numpy
+httpx
+websockets
+mss
+pillow
+pyautogui
+pyperclip
+psutil
+pycaw
+comtypes
+ddgs
+pywin32
