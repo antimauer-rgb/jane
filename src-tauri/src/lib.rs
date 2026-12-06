@@ -240,7 +240,8 @@ fn spawn_core(app: &AppHandle) {
 
 fn kill_core(app: &AppHandle) {
     let st = app.state::<Arc<CoreState>>();
-    if let Some(mut c) = st.child.lock().unwrap().take() {
+    let child = st.child.lock().unwrap().take();
+    if let Some(mut c) = child {
         let _ = c.kill();
     }
 }
