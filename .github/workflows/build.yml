@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   core-check:
     runs-on: windows-latest
@@ -53,7 +56,7 @@ jobs:
           set -o pipefail
           npx tauri build 2>&1 | tee build.log
       - name: Report build errors
-        if: failure()
+        if: failure() && hashFiles('build.log') != ''
         shell: python
         run: |
           import re
