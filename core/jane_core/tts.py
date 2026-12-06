@@ -1,12 +1,16 @@
 """Głos Jane: piper/VITS przez sherpa-onnx (offline, CPU) + odtwarzanie + koperta do lip-sync."""
 from __future__ import annotations
 
+import base64
+import io
 import queue
 import re
+import wave
 import threading
 import time
 from typing import Callable
 
+import httpx
 import numpy as np
 import sounddevice as sd
 import sherpa_onnx as so
@@ -64,12 +68,50 @@ class Voice:
 
     def synth(self, text: str, lang: str | None = None) -> tuple[np.ndarray, int]:
         lang = lang or detect_lang(text)
+        if config.get("voice.provider") == "google" and config.secrets.get("google_tts_key"):
+            try:
+                return self.synth_google(text, lang)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Google TTS nie działa (%s) - wracam do Pipera", e)
+        return self.synth_piper(text, lang)
+
+    def synth_piper(self, text: str, lang: str) -> tuple[np.ndarray, int]:
         mid = config.get(f"voice.{lang}") or config.get("voice.pl")
         eng = self.engine(mid) or self.engine(config.get("voice.pl"))
         if eng is None:
             return np.zeros(0, dtype=np.float32), 22050
-        a = eng.generate(clean_for_speech(text, lang), sid=0, speed=float(config.get("voice.speed", 1.0)))
-        return np.asarray(a.samples, dtype=np.float32), a.sample_rate
+        speed = float(config.get("voice.speed", 1.0))
+        semis = float(config.get("voice.pitch", 0.0) or 0.0)
+        f = 2.0 ** (semis / 12.0)
+        # wyższy głos bez zmiany tempa: syntezuj wolniej o f, potem "przyspiesz" próbki o f
+        # (piper reaguje na speed ~o połowę słabiej, stąd wykładnik)
+        a = eng.generate(clean_for_speech(text, lang), sid=0, speed=speed / f ** 2.2)
+        x = np.asarray(a.samples, dtype=np.float32)
+        if abs(semis) > 0.05 and len(x) > 8:
+            n = int(len(x) / f)
+            x = np.interp(np.arange(n) * f, np.arange(len(x)), x).astype(np.float32)
+        return x, a.sample_rate
+
+    def synth_google(self, text: str, lang: str) -> tuple[np.ndarray, int]:
+        """Google Cloud TTS, głosy Chirp 3 HD (bardzo naturalne)."""
+        name = config.get(f"voice.google_{lang}") or config.get("voice.google_pl")
+        body = {
+            "input": {"text": clean_for_speech(text, lang)},
+            "voice": {"languageCode": "-".join(name.split("-")[:2]), "name": name},
+            "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": 24000,
+                            "speakingRate": float(config.get("voice.speed", 1.0))},
+        }
+        r = httpx.post("https://texttospeech.googleapis.com/v1/text:synthesize",
+                       params={"key": config.secrets["google_tts_key"]}, json=body, timeout=20)
+        if r.status_code != 200:
+            raise RuntimeError(f"{r.status_code}: {r.text[:200]}")
+        raw = base64.b64decode(r.json()["audioContent"])
+        with wave.open(io.BytesIO(raw)) as w:
+            sr = w.getframerate()
+            pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+            if w.getnchannels() > 1:
+                pcm = pcm.reshape(-1, w.getnchannels())[:, 0]
+        return pcm.astype(np.float32) / 32768.0, sr
 
 
 def clean_for_speech(text: str, lang: str = "pl") -> str:

@@ -34,7 +34,7 @@ void main(){
   if (tex.a < 0.3) discard;
   float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
   float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
-  float scan = 0.8 + 0.2 * sin(vY * 700.0 - uTime * 6.0);
+  float scan = 0.98 + 0.02 * sin(vY * 700.0 - uTime * 6.0);
   float band = step(0.93, h(floor(vY * 60.0 + uTime * 9.0))) * uGlitch;
   vec3 col;
   float a;
@@ -43,9 +43,10 @@ void main(){
     col = mix(vec3(0.015, 0.0, 0.035), uColor * 0.8, rim * 0.7);
     a = 0.82 + rim * 0.18;
   } else {
-    col = uColor * (0.25 + lum * 0.95) + uColor * rim * 1.3;
-    col = mix(col, uAccent, smoothstep(0.75, 1.0, rim) * 0.35);
-    a = 0.42 + lum * 0.35 + rim * 0.4;
+    vec3 base = uHasMap > 0.5 ? mix(tex.rgb, vec3(lum), 0.25) : vec3(0.9, 0.93, 1.0);
+    col = base * mix(vec3(1.0), uColor, 0.18) * (0.55 + 0.45 * lum) + uColor * rim * 0.9;
+    col = mix(col, uAccent, smoothstep(0.75, 1.0, rim) * 0.25);
+    a = 0.94 + rim * 0.06;
   }
   col *= scan;
   col += uColor * band * 0.8;

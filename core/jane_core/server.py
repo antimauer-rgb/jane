@@ -82,6 +82,7 @@ class Server:
             "state": b.state, "settings": config.public(), "models": modelstore.status(),
             "people": memory.people(), "stats": memory.stats(), "perms": PERMS,
             "has_owner_voice": voiceid.has_owner_voice(), "watch": b.eyes.watch_on,
+            "camera": b.camera.running,
             "groq_models": groq.models, "enroll_phrases": ENROLL_PHRASES,
             "tools": len(REGISTRY),
         }
@@ -215,6 +216,20 @@ class Server:
         if cmd == "watch":
             b.eyes.set_watch(bool(m["on"]), m.get("what", ""))
             return True
+        if cmd == "camera":
+            config.update({"camera": {"enabled": bool(m["on"])}})
+            self.broadcast({"type": "settings", "settings": config.public()})
+            return {"ok": b.camera.available, "error": b.camera.error}
+        if cmd == "camera_preview":
+            b.camera.preview = bool(m["on"])
+            return True
+        if cmd == "cameras":
+            from .camera import list_cameras
+            cams = await asyncio.to_thread(list_cameras) if not b.camera.running else []
+            if b.camera.running:
+                dev = int(config.get("camera.device", 0) or 0)
+                cams = [{"id": dev, "name": f"Kamera {dev} (w użyciu)"}]
+            return {"cameras": cams}
         if cmd == "reminders":
             return memory.pending_reminders()
         return {"error": f"unknown cmd {cmd}"}

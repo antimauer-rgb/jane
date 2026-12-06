@@ -58,6 +58,7 @@ const TABS: [string, string, string, () => Promise<HTMLElement> | HTMLElement][]
   ["mic", "Mikrofon", I.mic, tMic],
   ["people", "Ludzie i rozpoznawanie głosu", I.user, tPeople],
   ["screen", "Ekran", I.eye, tScreen],
+  ["camera", "Kamera (oczy Jane)", I.cam, tCamera],
   ["memory", "Pamięć", I.memory, tMemory],
   ["skills", "Umiejętności", I.skill, tSkills],
   ["integrations", "Integracje", I.plug, tIntegrations],
@@ -91,7 +92,7 @@ export class Settings {
     const def = TABS.find(t => t[0] === id)!;
     try { snap = await core.req("hello"); S_ = snap.settings; } catch { /* offline */ }
     const content = await def[3].call(this);
-    this.body.replaceChildren(h("div", { class: "glitch-in" }, h("div", { class: "muted", style: { margin: "4px 0 6px", letterSpacing: ".2em", fontFamily: "var(--mono)", fontSize: "10px" } }, def[1].toUpperCase()), content));
+    this.body.replaceChildren(h("div", { class: "tabin" }, h("div", { class: "tabtitle" }, def[1]), content));
   }
 }
 
@@ -151,10 +152,20 @@ function tVoice(this: Settings) {
     .map(([k, v]) => [k, v.label + (v.ready ? "" : " (do pobrania)")] as [string, string]);
   const dl = (id: string) => voices[id]?.ready ? null : h("button", { class: "btn", onclick: async (e: any) => {
     e.target.textContent = "Pobieram…"; await core.req("download_model", { model: id }, 600000); this.show("voice"); } }, "Pobierz");
+  const chirp = ["Leda", "Aoede", "Kore", "Zephyr", "Callirrhoe", "Despina", "Erinome", "Laomedeia", "Pulcherrima", "Achernar", "Autonoe", "Sulafat", "Vindemiatrix", "Gacrux"];
+  const gopts = (loc: string) => chirp.map(n => [`${loc}-Chirp3-HD-${n}`, n + (n === "Leda" ? " (młodzieńczy)" : "")] as [string, string]);
   return h("div", {},
-    sec("Głos Jane (offline, darmowy, CPU)",
+    sec("Silnik głosu",
+      field("Źródło", select("voice.provider", [["piper", "Offline (Piper, darmowy, CPU)"], ["google", "Google Chirp 3 HD (najbardziej naturalny)"]], () => this.show("voice")),
+        "Chirp 3 HD brzmi jak prawdziwa dziewczyna. Potrzebuje klucza Google Cloud (Text-to-Speech API, jest darmowy limit miesięczny). Bez internetu Jane wraca do głosu offline."),
+      get("voice.provider") === "google" ? field("Klucz Google Cloud", secret("google_tts_key", "AIza…")) : null,
+      get("voice.provider") === "google" ? field("Głos PL (Chirp 3 HD)", select("voice.google_pl", gopts("pl-PL"))) : null,
+      get("voice.provider") === "google" ? field("Głos EN (Chirp 3 HD)", select("voice.google_en", gopts("en-US"))) : null),
+    sec("Głos offline",
       field("Polski", select("voice.pl", vopts("pl"))),
       field("Angielski", select("voice.en", vopts("en"))),
+      field("Wysokość (młodszy głos)", range("voice.pitch", -2, 4, 0.5, v => (v > 0 ? "+" : "") + v.toFixed(1)), "Półtony. +1…+2 brzmi na ok. 20 lat, wyżej robi się kreskówkowo.")),
+    sec("Brzmienie",
       field("Tempo", range("voice.speed", 0.7, 1.5, 0.05)),
       field("Głośność", range("voice.volume", 0, 1, 0.05)),
       h("div", { class: "row", style: { marginTop: "10px" } },
@@ -172,11 +183,19 @@ async function tMic(this: Settings) {
   const meter = h("div", { class: "meter" }, h("i"));
   const off = core.on("mic", m => { (meter.firstChild as HTMLElement).style.width = Math.round(m.level * 100) + "%"; });
   setTimeout(() => { if (!meter.isConnected) off(); }, 60000);
+  const badge = h("span", { class: "wakebadge" }, h("i"), "powiedz „Jane”…");
+  const offW = core.on("wake", () => {
+    badge.classList.add("hit"); badge.lastChild!.textContent = "usłyszałam „Jane” ✓";
+    setTimeout(() => { badge.classList.remove("hit"); badge.lastChild!.textContent = "powiedz „Jane”…"; }, 2500);
+  });
+  setTimeout(() => { if (!badge.isConnected) offW(); }, 60000);
   return h("div", {},
     sec("Wejście",
       field("Mikrofon", select("mic.device", [["", "Domyślny systemowy"], ...devs.inputs.map((d: any) => [String(d.id), d.name] as [string, string])])),
       field("Poziom", meter),
       field("Wyciszony", toggle("mic.muted"))),
+    sec("Słowo budzące",
+      field("Test „Jane” (czyt. dżejn)", badge, "Działa offline, cały czas. Możesz też: „Hey Jane”, „OK Jane”. Gdy reaguje za słabo, podnieś „Czułość na Jane” poniżej.")),
     sec("Responsywność",
       field("Czułość na „Jane”", range("mic.wake_sensitivity", 0, 1, 0.05), "Wyżej = łatwiej ją zawołać (ale więcej fałszywych pobudek)."),
       field("Cisza kończąca wypowiedź", range("mic.silence_ms", 300, 1600, 50, v => v + "ms"), "Krócej = szybsza reakcja, dłużej = możesz robić pauzy."),
@@ -217,7 +236,7 @@ async function tPeople(this: Settings) {
     field("Obcy → pytaj mnie o zgodę", toggle("speaker_id.ask_owner_for_strangers")),
     !snap.has_owner_voice ? h("div", { class: "card", style: { borderColor: "var(--accent)" } },
       h("div", {}, "Jane jeszcze nie zna twojego głosu - na razie każdy jest traktowany jak ty."),
-      h("button", { class: "btn big", style: { marginTop: "10px" }, onclick: () => startEnroll(owner?.name || "toNy", true) }, "Naucz Jane mojego głosu")) : null,
+      h("button", { class: "btn big primary", style: { marginTop: "10px" }, onclick: () => startEnroll(owner?.name || "toNy", true) }, "Naucz Jane mojego głosu")) : null,
     enrollBox));
 
   const list = h("div");
@@ -331,4 +350,18 @@ function tHotkeys(this: Settings) {
     field("Mów bez „Jane” (przytrzymaj)", text("hotkeys.push_to_talk")),
     h("div", { class: "row", style: { marginTop: "10px" } }, h("button", { class: "btn", onclick: () => this.hooks.onHotkeys?.() }, "Zastosuj")),
     h("div", { class: "muted", style: { marginTop: "8px" } }, inTauri ? "Format: CommandOrControl+Alt+J, Shift+F9 itd." : "Skróty działają tylko w aplikacji.")));
+}
+
+async function tCamera(this: Settings) {
+  let cams: { id: number; name: string }[] = [];
+  try { cams = (await core.req("cameras", {}, 15000)).cameras || []; } catch { /* */ }
+  return h("div", {},
+    sec("Oczy Jane",
+      field("Kamera włączona", toggle("camera.enabled"), "Jane widzi obraz z kamery: wie, czy jesteś, co trzymasz, jak wyglądasz. Obraz nie jest nigdzie zapisywany - tylko pojedyncze klatki idą do modelu wizji, gdy trzeba."),
+      field("Kamera", select("camera.device", (cams.length ? cams : [{ id: 0, name: "Domyślna" }]).map(c => [String(c.id), c.name] as [string, string]))),
+      field("Świadomość otoczenia", toggle("camera.aware"), "Co jakiś czas zerka i wie, co się dzieje (np. że pijesz kawę)."),
+      field("Co ile zerka", range("camera.interval_s", 10, 180, 5, v => v + "s")),
+      field("Patrzy na ciebie", toggle("camera.follow_face"), "Jej wzrok i głowa podążają za twoją twarzą."),
+      field("Zauważa, gdy wracasz", toggle("camera.presence"))),
+  );
 }

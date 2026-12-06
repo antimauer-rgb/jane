@@ -108,10 +108,17 @@ fn run_quiet(cmd: &mut Command) -> bool {
 fn ensure_venv(app: &AppHandle, l: &Layout) -> Result<PathBuf, String> {
     let py = l.venv.join("Scripts").join("python.exe");
     let marker = l.venv.join(".jane-ready");
-    if py.exists() && (marker.exists() || l.venv.ends_with(".venv")) {
+    let req_path = l.code.join("requirements.txt");
+    let req_now = std::fs::read_to_string(&req_path).unwrap_or_default();
+    let installed = std::fs::read_to_string(&marker).unwrap_or_default();
+    if py.exists() && (installed == req_now || l.venv.ends_with(".venv")) {
         return Ok(py);
     }
-    let _ = app.emit("core-setup", "Tworzę środowisko Pythona (pierwsze uruchomienie)…");
+    if py.exists() {
+        let _ = app.emit("core-setup", "Aktualizuję rdzeń Jane…");
+    } else {
+        let _ = app.emit("core-setup", "Tworzę środowisko Pythona (pierwsze uruchomienie)…");
+    }
     if !py.exists() {
         let venv = l.venv.to_string_lossy().to_string();
         let ok = run_quiet(Command::new("py").args(["-3.12", "-m", "venv", &venv]))
@@ -122,13 +129,13 @@ fn ensure_venv(app: &AppHandle, l: &Layout) -> Result<PathBuf, String> {
         }
     }
     let _ = app.emit("core-setup", "Instaluję zależności rdzenia (kilka minut)…");
-    let req = l.code.join("requirements.txt").to_string_lossy().to_string();
+    let req = req_path.to_string_lossy().to_string();
     if !run_quiet(Command::new(&py).args(["-m", "pip", "install", "--upgrade", "pip"]))
         || !run_quiet(Command::new(&py).args(["-m", "pip", "install", "-r", &req]))
     {
         return Err("Instalacja zależności nie powiodła się (sprawdź internet).".into());
     }
-    let _ = std::fs::write(&marker, "ok");
+    let _ = std::fs::write(&marker, &req_now);
     let _ = app.emit("core-setup", "Pobieram modele głosu (pierwsze uruchomienie)…");
     Ok(py)
 }
@@ -274,9 +281,11 @@ fn quit_app(app: AppHandle) {
 
 fn toggle_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
-        if w.is_visible().unwrap_or(false) {
+        let minimized = w.is_minimized().unwrap_or(false);
+        if w.is_visible().unwrap_or(false) && !minimized {
             let _ = w.hide();
         } else {
+            let _ = w.unminimize();
             let _ = w.show();
             let _ = w.set_focus();
         }
@@ -295,6 +304,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
             }
@@ -330,6 +340,7 @@ pub fn run() {
                     }
                     "chat" => {
                         if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.unminimize();
                             let _ = w.show();
                             let _ = w.set_focus();
                         }

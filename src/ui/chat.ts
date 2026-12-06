@@ -15,7 +15,7 @@ export class Chat {
   constructor() {
     this.log = h("div", { class: "log" });
     this.body = h("div", { class: "body" }, this.log);
-    this.input = h("textarea", { rows: "1", placeholder: "> napisz do Jane…" }) as HTMLTextAreaElement;
+    this.input = h("textarea", { rows: "1", placeholder: "Napisz do Jane…" }) as HTMLTextAreaElement;
     this.input.addEventListener("keydown", e => {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); this.send(); }
     });

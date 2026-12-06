@@ -1,6 +1,7 @@
 """Oczy Jane: zrzuty ekranu, zaznaczony tekst, tryb wspólnego oglądania."""
 from __future__ import annotations
 
+import asyncio
 import time
 
 from . import B, S, tool
@@ -48,3 +49,32 @@ def clipboard(ctx, text: str | None = None):
 def watch_together(ctx, on: bool, what: str = ""):
     ctx.brain.eyes.set_watch(on, what)
     return "Tryb oglądania włączony - siadam obok." if on else "Tryb oglądania wyłączony."
+
+
+@tool("look_at_camera", "Spójrz przez kamerę (swoje oczy) na toNy'ego / pokój i odpowiedz na pytanie (jak wyglądam, co trzymam, co widzisz).",
+      {"question": S("o co chodzi")}, perm="screen", required=["question"])
+async def look_at_camera(ctx, question: str):
+    cam = ctx.brain.camera
+    if not cam.running:
+        if not cam.available:
+            return "Brak obsługi kamery (OpenCV)."
+        from ..config import config
+        config.update({"camera": {"enabled": True}})
+        cam.sync()
+        for _ in range(30):
+            if cam.frame is not None:
+                break
+            await asyncio.sleep(0.1)
+    ctx.emit({"type": "action", "icon": "eye", "text": "Patrzę przez kamerę"})
+    return await cam.describe(question)
+
+
+@tool("camera", "Włącz albo wyłącz swoje oczy (kamerę). show=true pokazuje też podgląd w oknie.",
+      {"on": B("włącz/wyłącz"), "show": B("pokaż podgląd")}, perm="screen", required=["on"])
+def camera_onoff(ctx, on: bool, show: bool = False):
+    from ..config import config
+    config.update({"camera": {"enabled": bool(on)}})
+    ctx.brain.camera.sync()
+    if on and show:
+        ctx.emit({"type": "ui", "action": "camera"})
+    return "Kamera włączona - widzę cię." if on else "Kamera wyłączona."

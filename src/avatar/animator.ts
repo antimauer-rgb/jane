@@ -40,6 +40,8 @@ export class Animator {
   private speech: { open: number[]; wide: number[]; fps: number; t0: number; dur: number } | null = null;
   private nextBlink = 1.5; private blinkT = -1; private doubleBlink = false;
   private nextSaccade = 0.5; private gaze = { x: 0, y: 0 };
+  /** pozycja twarzy toNy'ego z kamery (-1..1), null gdy nie widać */
+  face: { x: number; y: number } | null = null;
   private glance: { until: number; yaw: number; pitch: number } | null = null; private nextGlance = 6;
   private nextGlitch = 10; private glitchT = 0;
   private sYaw = new Spring(28, 10); private sPitch = new Spring(28, 10); private sRoll = new Spring(20, 9);
@@ -108,8 +110,16 @@ export class Animator {
       }
     }
 
+    // kontakt wzrokowy: gdy kamera widzi twarz, Jane patrzy na ciebie (poza myśleniem)
+    const eyeContact = this.face && st !== "thinking" && st !== "transcribing" && st !== "working" && !this.glance;
+    if (eyeContact && this.face) {
+      this.gaze.x = this.gaze.x * 0.25 + this.face.x * 0.55;
+      this.gaze.y = this.gaze.y * 0.25 + this.face.y * 0.35;
+    }
+
     // ---- głowa ----
     let ty = 0, tp = 0, tr = 0;
+    if (eyeContact && this.face) { ty += this.face.x * 0.28; tp += this.face.y * 0.12; }
     const wander = st === "idle" ? 1 : 0.4;
     ty += noise(t * 0.13) * 0.16 * wander + noise(t * 0.71 + 9) * 0.02;
     tp += noise(t * 0.11 + 4) * 0.07 * wander + noise(t * 0.63 + 2) * 0.015;

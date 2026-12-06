@@ -14,6 +14,7 @@ import numpy as np
 from . import persona
 from .config import config
 from .ears import Ears
+from .camera import Camera
 from .eyes import Eyes
 from .llm import GroqError, groq
 from .log import log
@@ -28,7 +29,7 @@ WAKE_RE = re.compile(r"^\W*((hej|hey|ok|okej|okay|halo|słuchaj|yo)\W+)?(jane|d�
 MOOD_RE = re.compile(r"\[(smile|smirk|laugh|sad|surprised|thinking|annoyed|flirty|neutral|angry|happy|wink)\]\s*", re.I)
 HALLUCINATIONS = {"dziękuję.", "dziękuję za uwagę.", "napisy stworzone przez społeczność amara.org", "thank you.",
                   "thanks for watching!", "you", "...", "do zobaczenia.", "subtitles by the amara.org community"}
-ACKS = ["Hm?", "Tak?", "No?", "Słucham.", "Mów.", "Jestem."]
+ACKS = ["Hm?", "No?", "Mhm?", "Co tam?", "Słucham.", "Jestem, jestem.", "Dawaj."]
 
 
 class Brain:
@@ -57,6 +58,7 @@ class Brain:
         self.ears = Ears(self._on_utterance_thread, self.emit, self.speaker.speaking.is_set,
                          lambda: self.current_speech, self._barge_in)
         self.eyes = Eyes(self)
+        self.camera = Camera(self)
         config.on_change(self._on_config)
 
     # ---------- komunikacja z UI ----------
@@ -94,6 +96,11 @@ class Brain:
             self.ears.restart_stream()
         if "_secret" in patch:
             self._spawn(groq.refresh_models(force=True))
+        if "camera" in patch:
+            if "device" in patch["camera"]:
+                self.camera.restart()
+            else:
+                self.camera.sync()
 
     def _barge_in(self) -> None:
         self.speaker.stop()
@@ -110,6 +117,7 @@ class Brain:
                 log.warning("Groq: %s", e)
         self.ears.start()
         self._spawn(self.eyes.run())
+        self.camera.sync()
         self._spawn(self._reminder_loop())
         self.set_state("idle")
         if config.get("general.greet_on_start", True) and groq.key:
@@ -168,6 +176,7 @@ class Brain:
             self.speaker.stop()
         self.end_followup = False
         self.last_user_ts = time.time()
+        self.camera.refresh_scene_soon()
         self.current_task = asyncio.ensure_future(self._respond(text, person, source))
         try:
             await self.current_task
@@ -194,7 +203,7 @@ class Brain:
         relevant = memory.search(text, limit=7)
         system = persona.build_system(
             owner=owner, speaker_line=speaker_line, core_mem=memory.core(), relevant=relevant,
-            summary=memory.kv_get("running_summary", ""), situational=self.eyes.situational() + self._pending_line(),
+            summary=memory.kv_get("running_summary", ""), situational=self.situational() + self._pending_line(),
             skills=skills_mod.skill_names(),
         )
         user_content = text if is_owner else f"[{label}]: {text}"
@@ -339,6 +348,23 @@ class Brain:
         res = await run_tool(REGISTRY[p["tool"]], owner_ctx, p["args"])
         return f"Zatwierdzone i wykonane: {res}"
 
+    def situational(self) -> str:
+        return " ".join(x for x in (self.eyes.situational(), self.camera.situational()) if x)
+
+    def on_presence_return(self, away_s: float) -> None:
+        """Wywoływane z wątku kamery: toNy wrócił przed komputer po dłuższej przerwie."""
+        def go():
+            if not self.idle() or time.time() - self.last_user_ts < 120:
+                return
+            mins = int(away_s / 60)
+            self._spawn(self.system_prompt_turn(
+                f"Kamera: {config.get('owner_name')} właśnie wrócił przed komputer po ok. {mins} min nieobecności. "
+                "Zauważ to krótko i naturalnie (jedno zdanie), możesz zerknąć przez look_at_camera jeśli chcesz coś skomentować."))
+        try:
+            self.loop.call_soon_threadsafe(go)
+        except RuntimeError:
+            pass
+
     # ---------- spontaniczne wypowiedzi ----------
     async def say_spontaneous(self, text: str, mood: str | None = None) -> None:
         text = MOOD_RE.sub("", text).strip()
@@ -367,7 +393,7 @@ class Brain:
                 gap = "To wasze pierwsze spotkanie - przedstaw się krótko, po swojemu, i powiedz że warto nauczyć cię jego głosu w ustawieniach."
             owner = config.get("owner_name", "toNy")
             sys = persona.build_system(owner=owner, speaker_line="", core_mem=memory.core(), relevant=[],
-                                       summary=memory.kv_get("running_summary", ""), situational=self.eyes.situational(),
+                                       summary=memory.kv_get("running_summary", ""), situational=self.situational(),
                                        skills=[])
             m = await groq.chat([{"role": "system", "content": sys},
                                  {"role": "user", "content": f"(Właśnie się uruchomiłaś. {gap} Przywitaj się z {owner}em jednym-dwoma zdaniami, "

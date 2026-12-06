@@ -1,7 +1,7 @@
 // Scena hologramu: projektor, wiązka światła, pył, materializacja, kamera.
 import * as THREE from "three";
 import { Animator } from "./animator";
-import { ProceduralJane } from "./procedural";
+import { SculptJane } from "./sculpt";
 import { ModelJane } from "./model";
 
 const BEAM_V = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
@@ -21,7 +21,7 @@ void main(){
   g += smoothstep(0.006, 0.0, abs(r - 0.5)) * step(0.6, sin(ang * 3.0 - uTime * 0.8)) * 0.8;
   g += smoothstep(0.55, 0.0, r) * 0.25;
   vec3 col = mix(uColor, uAccent, step(0.6, sin(ang * 3.0 - uTime * 0.8)) * smoothstep(0.006, 0.0, abs(r - 0.5)));
-  vec3 c = col * g * uPower; gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0));
+  vec3 o = col * g * uPower; gl_FragColor = vec4(o, clamp(max(o.r, max(o.g, o.b)), 0.0, 1.0));
 }`;
 
 const ADD = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
@@ -34,7 +34,7 @@ export class Stage {
   anim = new Animator();
   color = new THREE.Color();
   accent = new THREE.Color("#ff3cbe");
-  avatar: ProceduralJane | ModelJane;
+  avatar: SculptJane | ModelJane;
   private avatarRoot = new THREE.Group();
   private beam: THREE.Mesh; private ring: THREE.Mesh; private dust: THREE.Points;
   private power = 0; private targetPower = 0;
@@ -52,7 +52,7 @@ export class Stage {
     this.renderer.setClearColor(0x000000, 0);
     this.setHue(this.hue);
 
-    this.avatar = new ProceduralJane(this.color, this.accent);
+    this.avatar = new SculptJane(this.color, this.accent);
     this.avatarRoot.add(this.avatar.group);
     this.scene.add(this.avatarRoot);
 
@@ -73,8 +73,10 @@ export class Stage {
     this.dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: this.color, size: 0.0028, transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false }));
     this.scene.add(this.beam, this.ring, this.dust);
+    this.beam.visible = false; this.ring.visible = false; this.dust.visible = false;   // czysty wygląd
     this.layout();
     window.addEventListener("resize", () => this.resize());
+    new ResizeObserver(() => this.resize()).observe(canvas);
     window.addEventListener("mousemove", e => {
       this.lookTarget.set(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight * 2 - 1));
     });
@@ -90,8 +92,8 @@ export class Stage {
 
   private layout() {
     const headY = this.avatar.headY;
-    this.baseY = headY - 0.43;
-    this.focusY = headY - 0.1;
+    this.baseY = headY - (this.avatar instanceof SculptJane ? 0.47 : 0.43);
+    this.focusY = headY - (this.avatar instanceof SculptJane ? 0.17 : 0.1);
     this.beam.position.y = this.baseY + 0.275;
     this.ring.position.y = this.baseY;
     this.dust.position.y = this.baseY;
@@ -103,22 +105,22 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // dopasuj odległość tak, by popiersie mieściło się w pionie i poziomie
-    const needH = 0.78, needW = 0.5;
+    const needH = this.avatar instanceof SculptJane ? 0.74 : 0.78, needW = 0.5;
     const vfov = THREE.MathUtils.degToRad(this.camera.fov);
     const dH = needH / 2 / Math.tan(vfov / 2);
     const dW = needW / 2 / (Math.tan(vfov / 2) * this.camera.aspect);
     const d = Math.max(dH, dW);
-    this.camera.position.set(0, this.focusY + 0.05, d);
+    this.camera.position.set(0, this.focusY + 0.03, d);
     this.camera.lookAt(0, this.focusY, 0);
     this.camera.updateProjectionMatrix();
   }
 
   async useModel(buf: ArrayBuffer | null) {
-    let next: ProceduralJane | ModelJane;
+    let next: SculptJane | ModelJane;
     if (buf) {
       try { next = await ModelJane.load(buf, this.color, this.accent); }
       catch (e) { console.error("Model nie wczytany", e); throw e; }
-    } else next = new ProceduralJane(this.color, this.accent);
+    } else next = new SculptJane(this.color, this.accent);
     this.avatarRoot.remove(this.avatar.group);
     this.avatar = next;
     this.avatarRoot.add(next.group);
@@ -153,7 +155,7 @@ export class Stage {
 
     this.anim.update(dt);
     const p = this.anim.pose;
-    if (this.avatar instanceof ProceduralJane) this.avatar.apply(p, t);
+    if (this.avatar instanceof SculptJane) this.avatar.apply(p, t);
     else this.avatar.apply(p, t, dt);
     // lekkie unoszenie
     this.avatarRoot.position.y = Math.sin(t * 0.9) * 0.004;

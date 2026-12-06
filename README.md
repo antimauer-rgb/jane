@@ -3,7 +3,7 @@
 Holograficzna kumpela, która mieszka w twoim komputerze. Gada normalnie, ma czarny humor, pamięta twoje historie,
 słyszy „Jane” (dżejn), steruje kompem głosem, widzi ekran i rozpoznaje, kto do niej mówi.
 
-> Jane to nie chatbot z promptem „udawaj asystenta”. Ma swój charakter (alt/emo, ironia, czasem flirt),
+> Jane to nie chatbot z promptem „udawaj asystenta”. Ma swój charakter (ok. 20 lat, myśli młodo, ironia, czasem flirt),
 > który **sama rozwija**: co kilkanaście rozmów robi refleksję i poprawia notatki o sobie i o was.
 > Groq to tylko silnik pod maską — mówi Jane.
 
@@ -12,17 +12,19 @@ słyszy „Jane” (dżejn), steruje kompem głosem, widzi ekran i rozpoznaje, k
 | | |
 |---|---|
 | 🎙️ **Głos** | Wake word „Jane” offline (CPU), polski i angielski, rozmowa bez wołania po imieniu przez kilka sekund po odpowiedzi, przerywanie jej w pół zdania („Jane!”), push-to-talk |
-| 🗣️ **Mowa** | Darmowe, offline'owe głosy żeńskie (Piper/VITS przez sherpa-onnx): PL Gosia / Justyna / Żeński WG, EN HFC / Jenny. ~0,2 s na zdanie na i5-8400, bez GPU |
+| 🗣️ **Mowa** | Darmowe, offline'owe głosy żeńskie (Piper/VITS przez sherpa-onnx): PL Gosia / Justyna / Żeński WG, EN HFC / Jenny, z regulacją wysokości (młodszy głos). Opcjonalnie **Google Chirp 3 HD** (bardzo naturalny, własny klucz API, darmowy limit) z automatycznym powrotem do offline |
 | 🧠 **Mózg** | Groq (auto-wybór najlepszych dostępnych modeli), streaming zdanie-po-zdaniu, narzędzia zamiast sztywnych komend |
 | 💾 **Pamięć** | SQLite + FTS5: fakty, historie, ludzie, plany, żarty. Automatyczne wyciąganie wspomnień po każdej rozmowie, streszczenia, refleksje o sobie |
 | 🔐 **Głosy i uprawnienia** | Trening twojego głosu (CAM++), rozpoznawanie mówcy. Obcy → Jane pyta cię o zgodę. Gdy ktoś się przedstawi, zapamiętuje jego głos i imię. Uprawnienia nadajesz w UI albo głosem |
 | 🖥️ **Komputer** | Odpalanie/zamykanie programów (menu Start + Sklep), okna, głośność, multimedia, klawiatura/mysz, pliki, PowerShell, blokada/wyłączenie |
+| 📷 **Oczy (kamera)** | Podgląd na żywo, Jane patrzy na ciebie (śledzenie twarzy), zauważa, że wróciłeś, i na pytanie „jak wyglądam?” / „co trzymam?” patrzy przez model wizji. Klatki nie są zapisywane |
 | 👁️ **Ekran** | Wie, co masz otwarte (24/7, lokalnie). „Co to jest?” → zaznaczony tekst albo zrzut do modelu wizji. Tryb **wspólnego oglądania** filmów z komentarzami |
 | 🗺️ **Mapa** | Leaflet + OSM, miejsca i trasy na żądanie |
 | ✉️ **Poczta** | IMAP/SMTP (Gmail z hasłem aplikacji itd.) |
 | ⏰ **Przypomnienia** | „Przypomnij mi za 20 minut…” |
 | 🧩 **Samorozwój** | Jane pisze sobie nowe umiejętności w Pythonie (`data/skills/`), ładowane na gorąco |
-| ✨ **Hologram** | Three.js: proceduralna Jane z ~70k cząsteczek (czarne włosy, emo grzywka, eyeliner, choker) albo **twój realistyczny model** (.glb z ARKit blendshapes np. z avaturn.me, lub .vrm z VRoid). Lip-sync, mruganie, sakkady, ruchy głowy, oddech, nastroje, glitche |
+| ✨ **Awatar 3D** | Three.js: gładka „porcelanowa” androidka (bez włosów, duże oczy z powiekami i rzęsami, kobieca sylwetka) albo **twój model** (.glb z ARKit blendshapes np. z avaturn.me, lub .vrm z VRoid). Lip-sync, mruganie, kontakt wzrokowy, ruchy głowy, oddech, nastroje |
+| 🪟 **Okno** | Zwykłe, ładne okno z własnym paskiem tytułu: minimalizacja, maksymalizacja, chowanie do zasobnika (nie jest „zawsze na wierzchu”, chyba że włączysz) |
 
 ## Architektura
 

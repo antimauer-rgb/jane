@@ -17,7 +17,7 @@ DEFAULTS: dict[str, Any] = {
     "general": {
         "autostart": False,
         "run_in_background": True,   # zamknięcie okna = chowa do traya
-        "always_on_top": True,
+        "always_on_top": False,
         "start_hidden": False,
         "subtitles": True,
         "boot_animation": True,
@@ -36,9 +36,21 @@ DEFAULTS: dict[str, Any] = {
     "voice": {
         "pl": "tts-pl-gosia",
         "en": "tts-en-hfc",
-        "speed": 1.05,
+        "provider": "piper",        # piper (offline) | google (Chirp 3 HD, klucz API)
+        "google_pl": "pl-PL-Chirp3-HD-Leda",
+        "google_en": "en-US-Chirp3-HD-Leda",
+        "speed": 1.06,
+        "pitch": 1.5,               # półtony (młodszy, jaśniejszy głos)
         "volume": 0.9,
         "output_device": None,
+    },
+    "camera": {
+        "enabled": False,           # Jane widzi kamerę
+        "device": 0,
+        "aware": True,              # co jakiś czas wie, co widać
+        "interval_s": 30,
+        "follow_face": True,        # patrzy tam, gdzie jesteś
+        "presence": True,           # zauważa, że wróciłeś
     },
     "speaker_id": {
         "enabled": True,
@@ -72,7 +84,8 @@ DEFAULTS: dict[str, Any] = {
     },
 }
 
-SECRET_DEFAULTS = {"groq_api_key": "", "email_password": ""}
+SECRET_DEFAULTS = {"groq_api_key": "", "email_password": "", "google_tts_key": ""}
+SCHEMA = 2
 
 
 def _deep_merge(base: dict, over: dict) -> dict:
@@ -89,6 +102,9 @@ class Config:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self.data = _deep_merge(DEFAULTS, self._read(SETTINGS_FILE))
+        if int(self.data.get("_v", 1)) < 2:      # 0.2: zwykłe okno zamiast "zawsze na wierzchu"
+            self.data["general"]["always_on_top"] = False
+        self.data["_v"] = SCHEMA
         self.secrets = _deep_merge(SECRET_DEFAULTS, self._read(SECRETS_FILE))
         self._listeners: list = []
         self.save()
