@@ -57,10 +57,11 @@ jobs:
         shell: python
         run: |
           import re
-          lines = open("build.log", encoding="utf-8", errors="replace").read().splitlines()
+          raw = open("build.log", encoding="utf-8", errors="replace").read()
+          lines = re.sub(r"\[[0-9;]*[A-Za-z]", "", raw).splitlines()
           out = []
           for i, l in enumerate(lines):
-              if re.match(r"\s*(error|Error)", l):
+              if re.match(r"\s*error", l) or "error:" in l.lower():
                   out.append(" | ".join(x.strip() for x in lines[i:i + 10]))
           for o in out[:40]:
               print("::error::" + o.replace("%", "%25")[:1500])
