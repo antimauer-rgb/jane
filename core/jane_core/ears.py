@@ -55,8 +55,8 @@ class Ears:
         self.kws = None
         if kd:
             sp = spm.SentencePieceProcessor(model_file=str(kd / "bpe.model"))
-            thr = 0.32 - 0.22 * sens
-            boost = 1.0 + 2.0 * sens
+            thr = 0.3 - 0.2 * sens
+            boost = 1.0 + 0.8 * sens
             lines = []
             for w in WAKE_WORDS:
                 toks = " ".join(sp.encode(w, out_type=str))

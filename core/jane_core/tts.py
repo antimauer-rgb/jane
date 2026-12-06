@@ -68,15 +68,17 @@ class Voice:
         eng = self.engine(mid) or self.engine(config.get("voice.pl"))
         if eng is None:
             return np.zeros(0, dtype=np.float32), 22050
-        a = eng.generate(clean_for_speech(text), sid=0, speed=float(config.get("voice.speed", 1.0)))
+        a = eng.generate(clean_for_speech(text, lang), sid=0, speed=float(config.get("voice.speed", 1.0)))
         return np.asarray(a.samples, dtype=np.float32), a.sample_rate
 
 
-def clean_for_speech(text: str) -> str:
+def clean_for_speech(text: str, lang: str = "pl") -> str:
     t = re.sub(r"```.*?```", " ", text, flags=re.S)
     t = re.sub(r"https?://\S+", "link", t)
     t = re.sub(r"[*_#`>|~]", "", t)
-    t = t.replace("toNy", "Tony").replace("JANE", "Dżejn").replace("Jane", "Dżejn")
+    t = t.replace("toNy", "Tony")
+    if lang == "pl":
+        t = t.replace("JANE", "Dżejn").replace("Jane", "Dżejn")
     t = re.sub(r"\s+", " ", t).strip()
     return t
 
